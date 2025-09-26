@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spin Wheel</title>
+  <style>
+    body {
+      background: #0d0d0d;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      margin-bottom: 20px;
+      color: #00e0ff;
+      text-shadow: 0 0 10px #00e0ff;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+      justify-content: center;
+    }
+    input, button {
+      padding: 10px 15px;
+      border-radius: 8px;
+      border: 2px solid #00e0ff;
+      background: #111;
+      color: #fff;
+      font-weight: bold;
+    }
+    button {
+      background: linear-gradient(135deg, #00e0ff, #0077ff);
+      border: none;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    button:hover { transform: scale(1.05); }
+    .wheel-container {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      margin: 20px 0;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow: 0 0 20px #00e0ff;
+    }
+    .pointer {
+      position: absolute;
+      top: -40px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 60px;
+      height: auto;
+      z-index: 10;
+    }
+    .custom-alert {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: #111;
+      border: 2px solid #00e0ff;
+      border-radius: 12px;
+      padding: 20px;
+      color: #fff;
+      display: none;
+      text-align: center;
+      box-shadow: 0 0 20px #00e0ff;
+      z-index: 1000;
+    }
+    .custom-alert img { width: 50px; margin-bottom: 10px; }
+    .custom-alert button {
+      margin-top: 15px;
+      background: #00e0ff;
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>Spin Wheel</h1>
+  <div class="controls">
+    <input type="number" id="start" placeholder="Mulai">
+    <input type="number" id="end" placeholder="Akhir">
+    <button onclick="generateWheel()">Generate Wheel</button>
+    <button onclick="spin()">Spin</button>
+  </div>
+
+  <div class="wheel-container">
+    <img src="https://files.catbox.moe/rrtkeo.png" alt="Pointer" class="pointer">
+    <canvas id="wheel"></canvas>
+  </div>
+
+  <div class="custom-alert" id="customAlert">
+    <img src="https://files.catbox.moe/f69icx.png" alt="VNG Icon">
+    <p id="alertMessage"></p>
+    <button onclick="closeAlert()">OK</button>
+  </div>
+
+  <script>
+  // Mapping absen ke julukan
+  const absenMap = {
+    34: "Owner Tampan",
+    7: "Si Ganteng",
+    10: "Bocil Hebat"
+    // tambah aja sesuai kebutuhan
+  };
+
+  let wheelCanvas = document.getElementById("wheel");
+  let ctx = wheelCanvas.getContext("2d");
+  let numbers = [];
+  let startAngle = 0, spinTimeout = null;
+  let spinAngle = 0, spinTime = 0, spinTimeTotal = 0;
+
+  function generateWheel() {
+    let start = parseInt(document.getElementById("start").value);
+    let end = parseInt(document.getElementById("end").value);
+    if (isNaN(start) || isNaN(end) || start >= end) {
+      showAlert("VNG: Masukkan rentang angka yang valid.");
+      return;
+    }
+    numbers = [];
+    for (let i = start; i <= end; i++) numbers.push(i);
+    drawWheel();
+  }
+
+  function drawWheel() {
+    let outsideRadius = 140, textRadius = 100, insideRadius = 30;
+    wheelCanvas.width = 300; wheelCanvas.height = 300;
+    ctx.clearRect(0,0,300,300);
+    let arc = Math.PI * 2 / numbers.length;
+    for(let i=0; i<numbers.length; i++) {
+      let angle = startAngle + i * arc;
+      ctx.fillStyle = i % 2 === 0 ? "#00e0ff" : "#0077ff";
+      ctx.beginPath();
+      ctx.arc(150, 150, outsideRadius, angle, angle + arc, false);
+      ctx.arc(150, 150, insideRadius, angle + arc, angle, true);
+      ctx.fill();
+      ctx.save();
+      ctx.fillStyle = "white";
+      ctx.translate(150 + Math.cos(angle + arc/2) * textRadius,
+                    150 + Math.sin(angle + arc/2) * textRadius);
+      ctx.rotate(angle + arc/2);
+      ctx.fillText(numbers[i], -ctx.measureText(numbers[i]).width/2, 5);
+      ctx.restore();
+    }
+  }
+
+  function spin() {
+    if (numbers.length === 0) { showAlert("VNG: Buat roda dulu dengan rentang angka."); return; }
+    spinAngle = Math.random() * 10 + 10;
+    spinTime = 0; spinTimeTotal = Math.random() * 3000 + 4000;
+    rotateWheel();
+  }
+
+  function rotateWheel() {
+    spinTime += 30;
+    if(spinTime >= spinTimeTotal) { stopRotateWheel(); return; }
+    let spinAngleIncrement = spinAngle - (spinTime / spinTimeTotal) * spinAngle;
+    startAngle += (spinAngleIncrement * Math.PI / 180);
+    drawWheel();
+    spinTimeout = setTimeout(rotateWheel, 30);
+  }
+
+  function stopRotateWheel() {
+    clearTimeout(spinTimeout);
+    let degrees = startAngle * 180 / Math.PI + 90;
+    let index = Math.floor((360 - degrees % 360) / (360 / numbers.length));
+    let nomor = numbers[index];
+    let label = absenMap[nomor] ? `(${absenMap[nomor]})` : "";
+    showAlert(`Nomor terpilih: ${nomor} ${label}`);
+  }
+
+  function showAlert(message) {
+    document.getElementById("alertMessage").textContent = message;
+    document.getElementById("customAlert").style.display = "block";
+  }
+  function closeAlert() { document.getElementById("customAlert").style.display = "none"; }
+</script>
+</body>
+</html>
